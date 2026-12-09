@@ -2,9 +2,19 @@
 
 A system for catching lab PCs that are left on after class. An LDR taped over a PC's power LED, a DS18B20 temperature sensor and a KY-037/KY-038 sound sensor are read by an ESP32 and uploaded to a ThingSpeak channel. A static web dashboard reads that channel and shows PC ON/OFF events, an after-class energy and cost estimate, and CSV export. It also has a serverless endpoint that can send a Telegram alert. A demo is deployed at https://team-analog-dashboard.vercel.app.
 
-## Role
+## Credits and roles
 
-Team Analog, Embedded S/W & IoT course. Choo was the Firmware Engineer and also built the admin dashboard. The project docs also mention teammates handling other parts, for example Wasiun preparing the LDR parts and helping with the physical prototype, and Argen owning the ThingSpeak channel and an earlier dashboard task.
+Team Analog, Embedded S/W & IoT course, five members. Roles are taken from the team's Week 3 project proposal.
+
+| Member | Role in the proposal |
+| --- | --- |
+| Felix Marwuko | Team Leader / PM: schedule, system integration, debugging, permission from the professor |
+| Wasiun Bin Zubair | Hardware Engineer: sensor wiring on the PCs, sensor placement |
+| Choo Gyeong-yeon (repo owner) | Firmware Engineer: ESP32 code, Wi-Fi connection, data upload, LED alert. Also built the admin dashboard in this repository, working with Argen |
+| Argen | Data & Cloud Engineer: ThingSpeak channels, dashboard, energy analysis |
+| Hojimuord | Test & Evaluation: ON/OFF calibration, watt-meter test, Telegram alert |
+
+This repository holds the firmware and the dashboard from Choo's working folders. The other members' deliverables (circuit diagram, setup photos, 7-day dataset, test report) are not included. The git history was written by Choo only.
 
 ## Tech stack
 
