@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="ko" data-lang="both">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Team Analog · 304호 에너지 낭비 모니터 · Room 304 Energy Waste Monitor</title>
+  <meta name="description" content="Smart Energy Waste Detector for Lab Room 304, Woosong University. Embedded S/W and IoT, Team Analog.">
+  <script>
+    // Apply the saved language before first paint so the page does not jump on load.
+    (function () {
+      var lang = 'both';
+      try {
+        var saved = JSON.parse(localStorage.getItem('analog-dashboard-settings') || '{}') || {};
+        if (saved.lang === 'en' || saved.lang === 'ko') lang = saved.lang;
+      } catch (e) { /* storage blocked: keep both */ }
+      document.documentElement.setAttribute('data-lang', lang);
+      document.documentElement.lang = lang === 'en' ? 'en' : 'ko';
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4" defer></script>
+  <script src="tapo-reference.js" defer></script>
+  <script src="cost-summary.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <!-- Bilingual text: every label holds <span class="ko"> and <span class="en">.
+       html[data-lang] (both | en | ko) decides which ones show. Class "t" stacks the pair,
+       "t--inline" keeps it on one baseline for short controls. -->
+  <header class="topbar">
+    <div class="topbar__inner">
+      <div class="brand">
+        <div class="plate" aria-hidden="true">
+          <span class="led" id="brandLed" data-state="unknown"></span>
+          <span class="plate__no">304</span>
+          <small>ROOM</small>
+        </div>
+        <div class="brand__text">
+          <h1 class="brand__title">Team Analog · <span class="ko" lang="ko">304호 에너지 낭비 모니터</span> <span class="en" lang="en">Room 304 Energy Waste Monitor</span></h1>
+          <p class="brand__meta"><span class="ko" lang="ko">우송대학교 304호 실습실</span><span class="brand__sep ko"> · </span>Embedded S/W &amp; IoT<span class="brand__sep en"> · </span><span class="en" lang="en">Woosong University Lab Room 304</span></p>
+        </div>
+      </div>
+
+      <div class="controls">
+        <span class="sr-only" id="lblSource"><span class="ko" lang="ko">데이터 소스</span> <span class="en" lang="en">Data source</span></span>
+        <div class="segmented" role="radiogroup" aria-labelledby="lblSource">
+          <button type="button" role="radio" class="segmented__btn" data-mode="live" aria-checked="false"><span class="t t--inline"><span class="ko" lang="ko">실시간</span> <span class="en" lang="en">Live</span></span></button>
+          <button type="button" role="radio" class="segmented__btn" data-mode="demo" aria-checked="true"><span class="t t--inline"><span class="ko" lang="ko">데모</span> <span class="en" lang="en">Demo</span></span></button>
+        </div>
+
+        <a class="btn btn--ghost" href="replay.html"><span class="t t--inline"><span class="ko" lang="ko">CSV 기록 재생</span> <span class="en" lang="en">CSV replay</span></span></a>
+
+        <label class="switch">
+          <input type="checkbox" id="simToggle" role="switch">
+          <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
+          <span class="switch__label t t--inline"><span class="ko" lang="ko">수업 외 시간 시연</span> <span class="en" lang="en">Simulate after-hours</span></span>
+        </label>
+
+        <span class="controls__sep" aria-hidden="true"></span>
+
+        <span class="sr-only" id="lblLang"><span class="ko" lang="ko">화면 언어</span> <span class="en" lang="en">Display language</span></span>
+        <div class="segmented segmented--sm" role="radiogroup" aria-labelledby="lblLang">
+          <button type="button" role="radio" class="segmented__btn" data-lang-opt="both" aria-checked="true" aria-label="Korean and English">한/영</button>
+          <button type="button" role="radio" class="segmented__btn" data-lang-opt="en" aria-checked="false" aria-label="English" lang="en">EN</button>
+          <button type="button" role="radio" class="segmented__btn" data-lang-opt="ko" aria-checked="false" lang="ko">한국어</button>
+        </div>
+
+        <button type="button" class="btn btn--ghost" id="openSettings" aria-haspopup="dialog" aria-controls="settingsDialog">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" class="icon"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span class="t t--inline"><span class="ko" lang="ko">설정</span> <span class="en" lang="en">Settings</span></span>
+        </button>
+
+        <span class="clock num" id="kstClock" role="timer" aria-label="KST clock">--:--:-- KST</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <div class="statusline" id="statusline" data-tone="neutral">
+      <div class="statusline__main">
+        <p class="statusbar" id="statusbar" role="status" aria-live="polite" data-tone="neutral">
+          <span class="statusbar__dot" aria-hidden="true"></span>
+          <span class="t" id="statusText"><span class="ko" lang="ko">불러오는 중</span> <span class="en" lang="en">Loading</span></span>
+        </p>
+        <p class="updated t" id="updatedAt"><span class="ko" lang="ko">데이터 대기 중</span> <span class="en" lang="en">Waiting for data</span></p>
+      </div>
+      <div class="statusline__side">
+        <div class="classtime" id="classTime">
+          <span class="classtime__label t" id="classTimeLabel"><span class="ko" lang="ko">수업 시간</span> <span class="en" lang="en">Class hours</span></span>
+          <label class="sr-only" for="mStart"><span class="t"><span class="ko" lang="ko">시작</span> <span class="en" lang="en">Start</span></span></label>
+          <input id="mStart" class="classtime__input" type="time" aria-describedby="mStartErr">
+          <span class="classtime__dash" aria-hidden="true">–</span>
+          <label class="sr-only" for="mEnd"><span class="t"><span class="ko" lang="ko">종료</span> <span class="en" lang="en">End</span></span></label>
+          <input id="mEnd" class="classtime__input" type="time" aria-describedby="mEndErr">
+          <span class="classtime__tz">KST</span>
+          <span class="field__hint t" id="mStartErr" role="alert" hidden></span>
+          <span class="field__hint t" id="mEndErr" role="alert" hidden></span>
+        </div>
+      </div>
+    </div>
+
+    <section class="tempwarn" id="tempWarnBanner" hidden role="status">
+      <span class="tempwarn__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" class="icon"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></svg>
+      </span>
+      <div class="tempwarn__body">
+        <h2 class="tempwarn__title t" id="tempWarnTitle"><span class="ko" lang="ko">온도 경고</span> <span class="en" lang="en">Temperature warning</span></h2>
+        <p class="tempwarn__text t t--body" id="tempWarnText"></p>
+      </div>
+      <span class="tempwarn__value num" id="tempWarnValue"></span>
+    </section>
+
+    <section class="alert" id="afterHoursBanner" hidden aria-labelledby="alertTitle" role="status">
+      <div class="alert__main">
+        <span class="alert__mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" class="icon"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+        </span>
+        <div class="alert__body">
+          <h2 class="alert__title t" id="alertTitle"><span class="ko" lang="ko">수업 시간 외 낭비 경보</span> <span class="en" lang="en">After-hours waste alert</span></h2>
+          <p class="alert__text t t--body" id="alertText"></p>
+        </div>
+      </div>
+      <dl class="alert__figures">
+        <div>
+          <dt class="t"><span class="ko" lang="ko">낭비 전력</span> <span class="en" lang="en">Wasted power</span></dt>
+          <dd><span class="num" id="alertWatts">65 W</span><span class="tag" id="alertEst" hidden><span class="t t--inline"><span class="ko" lang="ko">추정</span> <span class="en" lang="en">Est.</span></span></span></dd>
+        </div>
+        <div>
+          <dt class="t"><span class="ko" lang="ko">추정 요금</span> <span class="en" lang="en">Est. cost</span></dt>
+          <dd><span class="num" id="alertRate">9.75 KRW/h</span></dd>
+        </div>
+        <div>
+          <dt class="t" id="alertUntilLabel"><span class="ko" lang="ko">09:00까지 켜 두면</span> <span class="en" lang="en">If left on until 09:00</span></dt>
+          <dd><span class="num" id="alertUntil">122 KRW</span></dd>
+        </div>
+      </dl>
+      <div class="alert__telegram">
+        <span class="tg-dot" aria-hidden="true"></span>
+        <span class="alert__tg t"><span class="ko" lang="ko">텔레그램 알림 표시</span> <span class="en" lang="en">Telegram alert triggered</span></span>
+        <span class="alert__note t" id="alertNote"><span class="ko" lang="ko">화면 표시만</span> <span class="en" lang="en">UI indicator only</span></span>
+        <button type="button" class="alert__manual t" id="tgManual" hidden><span class="ko" lang="ko">수동 전송</span> <span class="en" lang="en">Send manually</span></button>
+      </div>
+    </section>
+
+    <section class="hero" aria-labelledby="lblHero">
+      <div class="judgment" id="judgment" data-tone="neutral">
+        <h2 class="hero__lbl t" id="lblHero"><span class="ko" lang="ko">지금 304호는</span> <span class="en" lang="en">Room 304 right now</span></h2>
+        <div class="verdict">
+          <span class="judgment__kicker t" id="judgmentKicker"><span class="ko" lang="ko">대기</span> <span class="en" lang="en">Stand by</span></span>
+          <p class="judgment__text t t--body" id="judgmentText"><span class="ko" lang="ko">첫 샘플을 기다리는 중입니다</span> <span class="en" lang="en">Waiting for the first sample</span></p>
+        </div>
+        <p class="judgment__meta t" id="siteMeta"></p>
+        <dl class="facts" id="facts">
+          <div class="fact fact--pc"><dt class="t"><span class="ko" lang="ko">PC</span> <span class="en" lang="en">PC</span></dt><dd><b class="num" id="factPc">—</b> <span class="fact__sub t" id="factPcDur"></span></dd></div>
+          <div class="fact"><dt class="t"><span class="ko" lang="ko">실내</span> <span class="en" lang="en">Room</span></dt><dd><b class="num" id="factTemp">—</b></dd></div>
+          <div class="fact"><dt class="t"><span class="ko" lang="ko">소음</span> <span class="en" lang="en">Sound</span></dt><dd><b class="t" id="factSound">—</b></dd></div>
+          <div class="fact"><dt class="t"><span class="ko" lang="ko">마지막 업로드</span> <span class="en" lang="en">Last upload</span></dt><dd><b class="t" id="factUpload">—</b></dd></div>
+        </dl>
+        <div class="tl" id="timeline" role="img" aria-labelledby="tlCap">
+          <div class="tl__row">
+            <span class="tl__lane num" aria-hidden="true">PC</span>
+            <div class="tl__plot" id="tlTrack" data-periods="0" data-segments="0" data-window=""></div>
+          </div>
+          <div class="tl__row">
+            <span class="tl__lane" aria-hidden="true"></span>
+            <div class="tl__axis" id="tlAxis"></div>
+          </div>
+          <p class="tl__cap t" id="tlCap"></p>
+        </div>
+      </div>
+
+      <aside class="alerts" id="alertsPanel" aria-labelledby="alertsTitle">
+        <div class="alerts__head">
+          <h2 class="alerts__title t" id="alertsTitle"><span class="ko" lang="ko">경보</span> <span class="en" lang="en">Alerts</span></h2>
+          <div class="segmented segmented--sm" role="radiogroup" aria-labelledby="alertsTitle">
+            <button type="button" role="radio" class="segmented__btn" data-alert-filter="active" aria-checked="true"><span class="t t--inline"><span class="ko" lang="ko">진행 중</span> <span class="en" lang="en">Active</span></span></button>
+            <button type="button" role="radio" class="segmented__btn" data-alert-filter="all" aria-checked="false"><span class="t t--inline"><span class="ko" lang="ko">전체</span> <span class="en" lang="en">All</span></span></button>
+          </div>
+        </div>
+        <p class="alerts__empty t" id="alertsEmpty"></p>
+        <ul class="alerts__list" id="alertsList" aria-live="polite"></ul>
+      </aside>
+    </section>
+
+    <section class="kpis" aria-labelledby="lblKpis">
+      <h2 class="sr-only" id="lblKpis"><span class="ko" lang="ko">현재 측정값</span> <span class="en" lang="en">Current readings</span></h2>
+
+      <article class="kpi" id="kpiPc">
+        <header class="kpi__head">
+          <h3 class="kpi__label t"><span class="ko" lang="ko">PC 상태</span> <span class="en" lang="en">PC status</span></h3>
+          <span class="kpi__src">LDR · field2</span>
+        </header>
+        <div class="kpi__value">
+          <span class="led led--lg" id="pcLed" data-state="unknown" aria-hidden="true"></span>
+          <span class="num kpi__figure" id="pcState">—</span>
+        </div>
+        <p class="kpi__sub t" id="pcDuration"><span class="ko" lang="ko">샘플 없음</span> <span class="en" lang="en">No samples yet</span></p>
+        <p class="kpi__meta t" id="pcMeta"><span class="ko" lang="ko">ADC — · 임계값 300 ± 50</span> <span class="en" lang="en">ADC — · threshold 300 ± 50</span></p>
+      </article>
+
+      <article class="kpi" id="kpiPower">
+        <header class="kpi__head">
+          <h3 class="kpi__label t"><span class="ko" lang="ko">전력·낭비</span> <span class="en" lang="en">Power and waste</span></h3>
+          <span class="kpi__src">field4</span>
+        </header>
+        <div class="kpi__value">
+          <span class="num kpi__figure" id="powerValue">—</span>
+          <span class="tag" id="powerTag" hidden><span class="t t--inline"><span class="ko" lang="ko">추정</span> <span class="en" lang="en">Est.</span></span></span>
+        </div>
+        <p class="kpi__sub t" id="powerCost">—</p>
+        <p class="kpi__meta t" id="tapoLatest" hidden></p>
+        <p class="kpi__meta t" id="powerNote"><span class="ko" lang="ko">데이터 대기 중</span> <span class="en" lang="en">Waiting for data</span></p>
+      </article>
+
+      <article class="kpi" id="kpiTemp">
+        <header class="kpi__head">
+          <h3 class="kpi__label t"><span class="ko" lang="ko">실내 온도</span> <span class="en" lang="en">Room temperature</span></h3>
+          <span class="kpi__src">DS18B20 · field1</span>
+        </header>
+        <div class="kpi__value"><span class="num kpi__figure" id="tempValue">—</span></div>
+        <p class="kpi__sub t" id="tempSub"><span class="ko" lang="ko">데이터 대기 중</span> <span class="en" lang="en">Waiting for data</span></p>
+        <p class="kpi__meta t" id="tempRange">—</p>
+      </article>
+
+      <article class="kpi" id="kpiSound">
+        <header class="kpi__head">
+          <h3 class="kpi__label t"><span class="ko" lang="ko">주변 소음</span> <span class="en" lang="en">Ambient sound</span></h3>
+          <span class="kpi__src">KY-037 · field3</span>
+        </header>
+        <div class="kpi__value">
+          <span class="num kpi__figure" id="soundValue">—</span>
+          <span class="badge" id="soundBadge" hidden><span class="t t--inline" id="soundBadgeText"><span class="ko" lang="ko">조용</span> <span class="en" lang="en">Quiet</span></span></span>
+        </div>
+        <p class="kpi__sub t"><span class="ko" lang="ko">직전 업로드 이후 피크 투 피크 ADC</span> <span class="en" lang="en">Peak-to-peak ADC since last upload</span></p>
+        <p class="kpi__meta t" id="soundMeta"><span class="ko" lang="ko">400 넘으면 소리 있음</span> <span class="en" lang="en">Active above 400</span></p>
+      </article>
+
+      <article class="kpi" id="kpiTg">
+        <header class="kpi__head">
+          <h3 class="kpi__label t"><span class="ko" lang="ko">텔레그램 안내</span> <span class="en" lang="en">Telegram notice</span></h3>
+          <span class="kpi__src">server</span>
+        </header>
+        <p class="kpi__sub t" id="tgCfg"><span class="ko" lang="ko">봇 연결: 확인 중</span> <span class="en" lang="en">Bot: Checking</span></p>
+        <p class="kpi__meta t" id="tgPreview"></p>
+        <p class="kpi__meta t" id="tgLast"></p>
+        <p class="kpi__meta t" id="tgRule"><span class="ko" lang="ko">수업 시간에는 보내지 않습니다</span> <span class="en" lang="en">Not sent during class hours</span></p>
+      </article>
+    </section>
+
+    <section class="cost" aria-labelledby="costTitle">
+      <div class="section-head">
+        <div class="section-head__title">
+          <h2 class="section-title t" id="costTitle"><span class="ko" lang="ko">수업 후 에너지·요금 요약</span> <span class="en" lang="en">After-class energy &amp; cost summary</span></h2>
+          <p class="section-meta t" id="costMeta"></p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="table cost__table">
+          <thead>
+            <tr>
+              <th scope="col"><span class="t"><span class="ko" lang="ko">PC</span> <span class="en" lang="en">PC</span></span></th>
+              <th scope="col" class="num-col"><span class="t"><span class="ko" lang="ko">수업 후 켜짐 시간</span> <span class="en" lang="en">ON hours after class</span></span></th>
+              <th scope="col" class="num-col"><span class="t">kWh</span></th>
+              <th scope="col" class="num-col"><span class="t">KRW</span></th>
+              <th scope="col"><span class="t"><span class="ko" lang="ko">전력 출처</span> <span class="en" lang="en">Watts source</span></span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row" class="num">PC1</th>
+              <td class="num-col num" id="costH1">0.000 h</td>
+              <td class="num-col num" id="costK1">0.0000</td>
+              <td class="num-col num" id="costR1">0.00</td>
+              <td id="costS1"></td>
+            </tr>
+            <tr class="cost__total">
+              <th scope="row"><span class="t"><span class="ko" lang="ko">합계</span> <span class="en" lang="en">Totals</span></span></th>
+              <td class="num-col num" id="costHT">0.000 h</td>
+              <td class="num-col num" id="costKT">0.0000</td>
+              <td class="num-col num" id="costRT">0.00</td>
+              <td id="costST"></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="cost__note t t--body" id="costSettings"></p>
+      <p class="cost__note t t--body" id="costRule"></p>
+    </section>
+
+    <section class="trends" aria-labelledby="trendsTitle">
+      <div class="section-head">
+        <div class="section-head__title">
+          <h2 class="section-title t" id="trendsTitle"><span class="ko" lang="ko">추이</span> <span class="en" lang="en">Trends</span></h2>
+          <p class="section-meta t" id="trendsMeta"><span class="ko" lang="ko">20초 간격 샘플</span> <span class="en" lang="en">20-second samples</span></p>
+        </div>
+        <span class="sr-only" id="lblCount"><span class="ko" lang="ko">표시할 샘플 수</span> <span class="en" lang="en">Samples shown</span></span>
+        <div class="segmented segmented--sm segmented--mono" role="radiogroup" aria-labelledby="lblCount">
+          <button type="button" role="radio" class="segmented__btn" data-count="30" aria-checked="false">30</button>
+          <button type="button" role="radio" class="segmented__btn" data-count="60" aria-checked="true">60</button>
+          <button type="button" role="radio" class="segmented__btn" data-count="120" aria-checked="false">120</button>
+        </div>
+      </div>
+
+      <div class="charts">
+        <figure class="panel panel--main">
+          <figcaption class="panel__head">
+            <span class="panel__title"><span class="t" id="capLight"><span class="ko" lang="ko">조도</span> <span class="en" lang="en">Light</span></span><span class="panel__unit">ADC 0–4095</span></span>
+            <span class="legend">
+              <span class="legend__item"><span class="swatch swatch--on"></span>PC ON</span>
+              <span class="legend__item"><span class="swatch swatch--off"></span>PC OFF</span>
+              <span class="legend__item"><span class="swatch swatch--dash"></span><span class="legend__text"><span class="t t--inline"><span class="ko" lang="ko">임계값</span> <span class="en" lang="en">Threshold</span></span> <span class="num" id="thresholdLegend">300</span></span></span>
+            </span>
+          </figcaption>
+          <div class="panel__body"><canvas id="chartLight" role="img" aria-labelledby="capLight"></canvas><p class="panel__empty t" hidden></p></div>
+        </figure>
+
+        <figure class="panel">
+          <figcaption class="panel__head">
+            <span class="panel__title"><span class="t" id="capTemp"><span class="ko" lang="ko">온도</span> <span class="en" lang="en">Temperature</span></span><span class="panel__unit">°C</span></span>
+            <span class="legend">
+              <span class="legend__item"><span class="swatch swatch--gap"></span><span class="t t--inline"><span class="ko" lang="ko">빈 구간 = 센서 없음</span> <span class="en" lang="en">Gap = sensor not found</span></span></span>
+            </span>
+          </figcaption>
+          <div class="panel__body"><canvas id="chartTemp" role="img" aria-labelledby="capTemp"></canvas><p class="panel__empty t" hidden></p></div>
+        </figure>
+
+        <figure class="panel">
+          <figcaption class="panel__head">
+            <span class="panel__title"><span class="t" id="capSound"><span class="ko" lang="ko">소리</span> <span class="en" lang="en">Sound</span></span><span class="panel__unit">ADC p-p</span></span>
+            <span class="legend">
+              <span class="legend__item"><span class="swatch swatch--dash"></span><span class="legend__text"><span class="t t--inline"><span class="ko" lang="ko">소리 있음 기준</span> <span class="en" lang="en">Active above</span></span> <span class="num">400</span></span></span>
+            </span>
+          </figcaption>
+          <div class="panel__body"><canvas id="chartSound" role="img" aria-labelledby="capSound"></canvas><p class="panel__empty t" hidden></p></div>
+        </figure>
+
+        <figure class="panel">
+          <figcaption class="panel__head">
+            <span class="panel__title"><span class="t" id="capPower"><span class="ko" lang="ko">전력</span> <span class="en" lang="en">Power</span></span><span class="panel__unit">W</span></span>
+            <span class="legend">
+              <span class="legend__item"><span class="swatch swatch--ink"></span><span class="t t--inline"><span class="ko" lang="ko">실측</span> <span class="en" lang="en">Measured</span></span></span>
+              <span class="legend__item"><span class="swatch swatch--est"></span><span class="legend__text"><span class="t t--inline"><span class="ko" lang="ko">추정</span> <span class="en" lang="en">Est.</span></span> <span class="num" id="estLegend">65 W</span></span></span>
+              <span class="legend__item"><span class="swatch swatch--tapo"></span><span class="t t--inline"><span class="ko" lang="ko">Tapo 기준</span> <span class="en" lang="en">Tapo reference</span></span></span>
+            </span>
+          </figcaption>
+          <div class="panel__body"><canvas id="chartPower" role="img" aria-labelledby="capPower"></canvas><p class="panel__empty t" hidden></p></div>
+          <div class="tapo-tools">
+            <label for="tapoFile" class="t"><span class="ko" lang="ko">Tapo 전력 CSV (W)</span> <span class="en" lang="en">Tapo power CSV (W)</span></label>
+            <input id="tapoFile" type="file" accept=".csv,text/csv" aria-describedby="tapoStatus">
+            <button type="button" class="btn btn--ghost" id="clearTapo" hidden><span class="t t--inline"><span class="ko" lang="ko">참고값 지우기</span> <span class="en" lang="en">Clear reference</span></span></button>
+            <details class="tapo-channel">
+              <summary class="t"><span class="ko" lang="ko">별도 ThingSpeak 전력 채널 불러오기</span> <span class="en" lang="en">Load separate ThingSpeak power channel</span></summary>
+              <form id="tapoChannelForm">
+                <label>Channel ID <input id="tapoChannel" inputmode="numeric" pattern="[0-9]+" required></label>
+                <label>Read API key <input id="tapoReadKey" type="password" autocomplete="off"></label>
+                <button class="btn btn--ghost" type="submit"><span class="t t--inline"><span class="ko" lang="ko">불러오기</span> <span class="en" lang="en">Load</span></span></button>
+              </form>
+            </details>
+            <p class="kpi__meta t" id="tapoStatus" role="status"></p>
+          </div>
+        </figure>
+      </div>
+    </section>
+
+    <section class="log" aria-labelledby="logTitle">
+      <div class="section-head">
+        <div class="section-head__title">
+          <h2 class="section-title t" id="logTitle"><span class="ko" lang="ko">이벤트·경보 기록</span> <span class="en" lang="en">Event and alert log</span></h2>
+          <p class="section-meta t" id="logMeta"></p>
+        </div>
+        <button type="button" class="btn btn--ghost" id="exportCsv">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" class="icon"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+          <span class="t t--inline"><span class="ko" lang="ko">CSV로 보내기</span> <span class="en" lang="en">Export CSV</span></span>
+        </button>
+      </div>
+      <div class="table-wrap" tabindex="0" role="region" aria-labelledby="logTitle">
+        <table class="table">
+          <thead>
+            <tr>
+              <th scope="col" class="col-time"><span class="t"><span class="ko" lang="ko">시각 (KST)</span> <span class="en" lang="en">Time (KST)</span></span></th>
+              <th scope="col" class="col-type"><span class="t"><span class="ko" lang="ko">종류</span> <span class="en" lang="en">Type</span></span></th>
+              <th scope="col"><span class="t"><span class="ko" lang="ko">내용</span> <span class="en" lang="en">Detail</span></span></th>
+            </tr>
+          </thead>
+          <tbody id="logBody"></tbody>
+        </table>
+        <p class="table-empty t t--body" id="logEmpty"><span class="ko" lang="ko">아직 이벤트가 없습니다. PC 켜짐과 꺼짐, 수업 시간 외 경보, 온도 센서 누락이 여기에 기록됩니다.</span> <span class="en" lang="en">No events yet. PC on and off changes, after-hours alerts and missing sensor readings show up here.</span></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer t">
+    <span class="ko" lang="ko">Team Analog · 우송대학교 Embedded S/W &amp; IoT · ThingSpeak field1–4 (온도, 조도, 소리, 전력) · 키와 토큰은 이 프로젝트에 저장하지 않습니다</span>
+    <span class="en" lang="en">Team Analog · Woosong University, Embedded S/W &amp; IoT · ThingSpeak fields 1–4 (temperature, light, sound, watts) · no keys or tokens stored in this project</span>
+  </footer>
+
+  <dialog class="dialog" id="settingsDialog" aria-labelledby="settingsTitle">
+    <form method="dialog" class="dialog__form" id="settingsForm" novalidate>
+      <header class="dialog__head">
+        <h2 class="t" id="settingsTitle"><span class="ko" lang="ko">설정</span> <span class="en" lang="en">Settings</span></h2>
+        <button type="button" class="btn btn--ghost btn--square" id="closeSettings" aria-labelledby="lblClose">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" class="icon"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+        <span class="sr-only" id="lblClose"><span class="ko" lang="ko">설정 닫기</span> <span class="en" lang="en">Close settings</span></span>
+      </header>
+
+      <p class="dialog__notice t" id="settingsNotice" aria-live="polite" hidden></p>
+
+      <fieldset class="fieldset">
+        <legend>ThingSpeak</legend>
+        <div class="field">
+          <label for="sChannel"><span class="t"><span class="ko" lang="ko">채널 ID</span> <span class="en" lang="en">Channel ID</span></span></label>
+          <input id="sChannel" name="channelId" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="1234567">
+        </div>
+        <div class="field">
+          <label for="sKey"><span class="t"><span class="ko" lang="ko">읽기 API 키</span> <span class="en" lang="en">Read API key</span></span><span class="field__opt t"><span class="ko" lang="ko">선택, 비공개 채널일 때만</span> <span class="en" lang="en">optional, for private channels</span></span></label>
+          <input id="sKey" name="readKey" type="password" autocomplete="off" spellcheck="false">
+          <p class="field__hint t"><span class="ko" lang="ko">키는 이 브라우저(localStorage)에만 저장됩니다. 저장소, 발표 슬라이드, 채팅에는 붙여 넣지 마세요.</span> <span class="en" lang="en">Stored only in this browser (localStorage). Never put keys in the repo, slides or chat.</span></p>
+        </div>
+        <div class="field field--sm">
+          <label for="sPoll"><span class="t"><span class="ko" lang="ko">조회 간격</span> <span class="en" lang="en">Poll interval</span></span><span class="field__opt num">s</span></label>
+          <input id="sPoll" name="pollSec" type="number" min="5" max="600" step="1">
+        </div>
+      </fieldset>
+
+      <fieldset class="fieldset">
+        <legend><span class="t"><span class="ko" lang="ko">PC 감지</span> <span class="en" lang="en">PC detection</span></span></legend>
+        <div class="field-row">
+          <div class="field">
+            <label for="sThreshold"><span class="t"><span class="ko" lang="ko">LDR 임계값</span> <span class="en" lang="en">LDR threshold</span></span></label>
+            <input id="sThreshold" name="threshold" type="number" min="0" max="4095" step="1">
+          </div>
+          <div class="field">
+            <label for="sHyst"><span class="t"><span class="ko" lang="ko">히스테리시스</span> <span class="en" lang="en">Hysteresis</span></span></label>
+            <input id="sHyst" name="hysteresis" type="number" min="0" max="2000" step="1">
+          </div>
+        </div>
+        <p class="field__hint t" id="ruleHint"><span class="ko" lang="ko">350 이상이면 켜짐, 250 이하면 꺼짐, 그 사이는 이전 상태 유지</span> <span class="en" lang="en">ON at 350 or more, OFF at 250 or less, otherwise hold</span></p>
+      </fieldset>
+
+      <fieldset class="fieldset">
+        <legend><span class="t"><span class="ko" lang="ko">요금과 수업 시간</span> <span class="en" lang="en">Cost and schedule</span></span></legend>
+        <div class="field-row">
+          <div class="field">
+            <label for="sWatts"><span class="t"><span class="ko" lang="ko">PC 추정 전력</span> <span class="en" lang="en">Est. PC watts</span></span><span class="field__opt num">W</span></label>
+            <input id="sWatts" name="estWatts" type="number" min="1" max="2000" step="1">
+          </div>
+          <div class="field">
+            <label for="sRate"><span class="t"><span class="ko" lang="ko">전기 요금</span> <span class="en" lang="en">Rate</span></span><span class="field__opt num">KRW/kWh</span></label>
+            <input id="sRate" name="rate" type="number" min="0" max="2000" step="0.1">
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="sStart"><span class="t"><span class="ko" lang="ko">수업 시작</span> <span class="en" lang="en">Class start</span></span></label>
+            <input id="sStart" name="classStart" type="time" aria-describedby="sStartErr">
+            <span class="field__hint t" id="sStartErr" role="alert" hidden></span>
+          </div>
+          <div class="field">
+            <label for="sEnd"><span class="t"><span class="ko" lang="ko">수업 종료</span> <span class="en" lang="en">Class end</span></span></label>
+            <input id="sEnd" name="classEnd" type="time" aria-describedby="sEndErr">
+            <span class="field__hint t" id="sEndErr" role="alert" hidden></span>
+          </div>
+        </div>
+        <p class="field__hint t" id="classTimeNote"><span class="ko" lang="ko">수업 시작·종료는 메인 화면의 수업 시간 칸과 같은 값입니다.</span> <span class="en" lang="en">Class start and end are the same values as the class-hours field on the main screen.</span></p>
+        <div class="field-row">
+          <div class="field">
+            <label for="sCostOff"><span class="t"><span class="ko" lang="ko">요금 요약 OFF 기준</span> <span class="en" lang="en">Cost-summary OFF below</span></span><span class="field__opt num">LDR</span></label>
+            <input id="sCostOff" name="costOffBelow" type="number" min="0" max="4095" step="1">
+          </div>
+        </div>
+        <p class="field__hint t" id="costRuleHint"></p>
+        <p class="field__hint t"><span class="ko" lang="ko">요금 기본값 110.8 원/kWh: KEPCO 교육용(갑) 저압전력 전력량요금, 겨울철(11~2월). 기본요금·부가세·전력산업기반기금 제외. 실제 계약은 다를 수 있으니 직접 고치세요. 출처: cyber.kepco.co.kr (적용일 2023-05-16).</span> <span class="en" lang="en">Default 110.8 KRW/kWh: KEPCO Educational (Gap) low-voltage power, winter (Nov-Feb) energy charge only. Excludes base charge, VAT and fund. The lab's real contract may differ, so edit it. Source: cyber.kepco.co.kr (effective 2023-05-16).</span></p>
+      </fieldset>
+
+      <footer class="dialog__foot">
+        <button type="button" class="btn btn--link" id="resetSettings"><span class="t t--inline"><span class="ko" lang="ko">기본값으로 되돌리기</span> <span class="en" lang="en">Reset to defaults</span></span></button>
+        <div class="dialog__actions">
+          <button type="button" class="btn btn--ghost" id="cancelSettings"><span class="t t--inline"><span class="ko" lang="ko">취소</span> <span class="en" lang="en">Cancel</span></span></button>
+          <button type="submit" class="btn btn--primary" id="saveSettings"><span class="t t--inline"><span class="ko" lang="ko">저장</span> <span class="en" lang="en">Save</span></span></button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+</body>
+</html>

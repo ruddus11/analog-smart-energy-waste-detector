@@ -1,0 +1,14 @@
+secrets.h
+.env*
+.vercel
+node_modules
+.pio
+build
+dist
+.DS_Store
+*.zip
+CLAUDE.md
+AGENTS.md
+GEMINI.md
+.claude/
+.cursor/

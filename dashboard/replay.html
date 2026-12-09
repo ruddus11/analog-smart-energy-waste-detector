@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ko" data-lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Team Analog · 기록 재생 / Recorded data</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="replay.css">
+  <script src="replay-data.js" defer></script>
+  <script src="replay.js" defer></script>
+</head>
+<body class="replay">
+  <header class="replay-head">
+    <div class="replay-width replay-bar">
+      <div><strong>Team Analog</strong> <span class="replay-muted">/ Room 304</span></div>
+      <div class="replay-tools">
+        <a href="index.html" data-label="back">실시간 · 데모</a>
+        <button type="button" id="lang">EN</button>
+      </div>
+    </div>
+  </header>
+  <main class="replay-width replay-page">
+    <div class="replay-intro">
+      <div><p class="replay-mode" data-label="mode">저장된 센서 기록</p>
+      <h1 data-label="title">ThingSpeak 기록 재생</h1>
+      <p class="replay-muted" id="status" role="status" data-label="prompt">ThingSpeak 전체 채널 CSV를 선택하세요.</p></div>
+      <label class="replay-upload"><span data-label="upload">CSV 열기</span><input id="file" type="file" accept=".csv,text/csv"></label>
+    </div>
+    <div id="output" hidden>
+      <dl class="replay-metrics">
+        <div><dt data-label="records">기록 수</dt><dd id="records"></dd></div>
+        <div><dt data-label="coverage">관측 시간 합계</dt><dd id="coverage"></dd></div>
+        <div><dt data-label="temp">전체 평균 온도</dt><dd id="temp"></dd></div>
+      </dl>
+      <section class="replay-note" aria-labelledby="note-title">
+        <strong id="note-title" data-label="unknown">PC별 ON 시간 · kWh · 요금: 산출 불가</strong>
+        <p data-label="why">field4 단위와 PC별 상태·수업 종료 시각을 이 파일에서 확인할 수 없습니다. 전력 계산과 알림에는 사용하지 않습니다.</p>
+      </section>
+      <div class="replay-dayline">
+        <label for="day" data-label="date">기록일 (KST)</label>
+        <select id="day"></select>
+        <p id="window" class="replay-muted"></p>
+      </div>
+      <div class="replay-charts">
+        <section><h2 data-label="tempChart">온도 (°C)</h2><div id="tempChart"></div></section>
+        <section><h2 data-label="lightChart">PC LED 센서 (ADC)</h2><div id="lightChart"></div></section>
+        <section><h2 data-label="soundChart">소리 센서 (ADC)</h2><div id="soundChart"></div></section>
+      </div>
+      <p class="replay-foot replay-muted" data-label="foot">관측 시간은 PC 가동시간이 아닙니다. 60초 초과 기록 공백은 연결하지 않습니다. CSV는 이 브라우저에서만 읽으며 업로드하지 않습니다.</p>
+    </div>
+  </main>
+</body>
+</html>
